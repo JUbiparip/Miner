@@ -1,0 +1,2381 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0a0f">
+    <title>PM Dashboard • Faze</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js">
+    </script>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js">
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap');
+
+        :root {
+            --g: #00ff88;
+            --c: #00ffcc;
+            --b: #0a0a0f;
+            --s: #111118;
+            --t: #1a1a28;
+            --br: rgba(255, 255, 255, 0.07);
+            --tx: #e8e8f0;
+            --muted: #666680;
+            --red: #ff4466;
+            --amber: #ffaa22;
+            --blue: #4488ff;
+            --purple: #8866ff;
+            --safe: env(safe-area-inset-bottom, 20px);
+            color-scheme: dark;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html,
+        body {
+            height: 100%;
+            background: var(--b);
+            overscroll-behavior: none;
+        }
+        body {
+            font-family: 'DM Sans', sans-serif;
+            color: var(--tx);
+            overflow: hidden;
+            height: 100dvh;
+        }
+        .app {
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+        }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px 10px;
+            padding-top: calc(14px + env(safe-area-inset-top, 0px));
+            background: var(--s);
+            border-bottom: 1px solid var(--br);
+            flex-shrink: 0;
+            z-index: 100;
+        }
+        .topbar-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 17px;
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--g), var(--c));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 0.5px;
+        }
+        .topbar-sub {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 1px;
+        }
+        .topbar-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 1px solid var(--br);
+            background: var(--t);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--tx);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .icon-btn:active {
+            transform: scale(0.9);
+            background: var(--br);
+        }
+        .icon-btn.accent {
+            background: linear-gradient(135deg, var(--g), var(--c));
+            color: #000;
+            border: none;
+        }
+        .main {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+        .page {
+            display: none;
+            padding-bottom: calc(72px + var(--safe));
+        }
+        .page.active {
+            display: block;
+        }
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            padding: 14px 14px 0;
+        }
+        .kpi {
+            background: var(--s);
+            border: 1px solid var(--br);
+            border-radius: 14px;
+            padding: 12px 10px;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        .kpi:active {
+            transform: scale(0.96);
+        }
+        .kpi-val {
+            font-family: 'Syne', sans-serif;
+            font-size: 22px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--g), var(--c));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .kpi-lbl {
+            font-size: 9px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 3px;
+        }
+        .section-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 14px 8px;
+        }
+        .section-hdr h2 {
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--tx);
+        }
+        .section-hdr .badge {
+            font-size: 11px;
+            background: var(--t);
+            border: 1px solid var(--br);
+            color: var(--muted);
+            padding: 3px 8px;
+            border-radius: 20px;
+        }
+        .project-card {
+            margin: 0 14px 10px;
+            background: var(--s);
+            border: 1px solid var(--br);
+            border-radius: 16px;
+            padding: 14px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .project-card:active {
+            transform: scale(0.98);
+            border-color: var(--g);
+        }
+        .project-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        .project-name {
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--tx);
+            line-height: 1.3;
+            flex: 1;
+            padding-right: 8px;
+        }
+        .project-meta {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        .tag-agro {
+            background: rgba(39, 174, 96, 0.15);
+            color: #27ae60;
+            border: 1px solid rgba(39, 174, 96, 0.25);
+        }
+        .tag-esp {
+            background: rgba(68, 136, 255, 0.15);
+            color: #4488ff;
+            border: 1px solid rgba(68, 136, 255, 0.25);
+        }
+        .tag-other {
+            background: rgba(136, 102, 255, 0.15);
+            color: #8866ff;
+            border: 1px solid rgba(136, 102, 255, 0.25);
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 4px;
+        }
+        .dot-run {
+            background: var(--g);
+            box-shadow: 0 0 6px var(--g);
+        }
+        .dot-up {
+            background: var(--amber);
+        }
+        .dot-done {
+            background: var(--muted);
+        }
+        .prog-bar {
+            height: 5px;
+            background: var(--t);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .prog-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--g), var(--c));
+            border-radius: 3px;
+            transition: width 0.6s cubic-bezier(.4, 0, .2, 1);
+        }
+        .project-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+        }
+        .project-time {
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .project-pct {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--g);
+        }
+        .project-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--br);
+            flex-wrap: wrap;
+        }
+        .proj-btn {
+            flex: 1;
+            padding: 8px;
+            border-radius: 10px;
+            border: 1px solid var(--br);
+            background: var(--t);
+            color: var(--tx);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.2s;
+            font-family: 'DM Sans', sans-serif;
+            white-space: nowrap;
+        }
+        .proj-btn:active {
+            transform: scale(0.95);
+        }
+        .proj-btn.green {
+            background: rgba(0, 255, 136, 0.1);
+            color: var(--g);
+            border-color: rgba(0, 255, 136, 0.2);
+        }
+        .proj-btn.red {
+            background: rgba(255, 68, 102, 0.1);
+            color: var(--red);
+            border-color: rgba(255, 68, 102, 0.2);
+        }
+        .proj-btn.blue {
+            background: rgba(68, 136, 255, 0.1);
+            color: var(--blue);
+            border-color: rgba(68, 136, 255, 0.2);
+        }
+        .proj-btn.amber {
+            background: rgba(255, 170, 34, 0.1);
+            color: var(--amber);
+            border-color: rgba(255, 170, 34, 0.2);
+        }
+        .habit-controls-bar {
+            padding: 0 14px 12px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .select-pill {
+            padding: 7px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--br);
+            background: var(--s);
+            color: var(--tx);
+            font-size: 12px;
+            font-family: 'DM Sans', sans-serif;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23666' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            padding-right: 28px;
+        }
+        .habit-month-label {
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            background: linear-gradient(90deg, var(--purple), var(--blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            padding: 0 14px;
+            margin-bottom: 8px;
+        }
+        .habit-scroll-outer {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 0 14px 8px;
+        }
+        .habit-grid {
+            display: grid;
+            grid-template-columns: 150px repeat(var(--dc, 31), 32px);
+            min-width: max-content;
+        }
+        .hcell {
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            border-right: 1px solid rgba(255, 255, 255, 0.04);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .hcell.hdr {
+            background: rgba(136, 102, 255, 0.1);
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+        }
+        .hcell.name-col {
+            justify-content: flex-start;
+            padding: 0 10px;
+            position: sticky;
+            left: 0;
+            background: var(--s);
+            z-index: 5;
+            border-right: 2px solid var(--br);
+        }
+        .hcell.name-col.hdr {
+            background: var(--t);
+            z-index: 10;
+        }
+        .hcell.day-cell {
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .hcell.day-cell:active {
+            background: rgba(0, 255, 136, 0.1);
+        }
+        .hcell.done {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.2), rgba(0, 200, 100, 0.2));
+        }
+        .hcheck {
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            border: 2px solid var(--br);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .hcheck.on {
+            background: var(--g);
+            border-color: var(--g);
+            transform: scale(1.1);
+        }
+        .hcheck.on i {
+            font-size: 9px;
+            color: #000;
+        }
+        .habit-name-text {
+            font-size: 10px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 130px;
+        }
+        .habit-stats-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            padding: 0 14px 10px;
+        }
+        .hstat {
+            background: var(--s);
+            border: 1px solid var(--br);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+        }
+        .hstat-val {
+            font-family: 'Syne', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--g), var(--c));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hstat-lbl {
+            font-size: 9px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 3px;
+        }
+        .gantt-card {
+            margin: 0 14px 12px;
+            background: var(--s);
+            border: 1px solid var(--br);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        .gantt-card-hdr {
+            background: rgba(231, 76, 60, 0.15);
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--br);
+        }
+        .gantt-card-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--tx);
+        }
+        .gantt-card-dates {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+        .gantt-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 10px;
+        }
+        canvas.gc {
+            display: block;
+        }
+        .cal-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 14px 12px;
+        }
+        .cal-nav-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 16px;
+            font-weight: 800;
+        }
+        .nav-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: var(--t);
+            border: 1px solid var(--br);
+            color: var(--tx);
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .nav-btn:active {
+            transform: scale(0.9);
+        }
+        .cal-grid {
+            padding: 0 14px;
+        }
+        .cal-day-names {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            margin-bottom: 4px;
+        }
+        .cdn {
+            text-align: center;
+            font-size: 10px;
+            color: var(--muted);
+            font-weight: 600;
+            padding: 4px 0;
+        }
+        .cal-days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 3px;
+        }
+        .cal-day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 13px;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.15s;
+        }
+        .cal-day:active {
+            transform: scale(0.88);
+        }
+        .cal-day.today {
+            background: rgba(0, 255, 136, 0.15);
+            color: var(--g);
+            font-weight: 700;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+        }
+        .cal-day.has-ev::after {
+            content: '';
+            width: 4px;
+            height: 4px;
+            background: var(--purple);
+            border-radius: 50%;
+            position: absolute;
+            bottom: 3px;
+            right: 3px;
+        }
+        .cal-day.other {
+            color: var(--muted);
+        }
+        .dash-charts {
+            padding: 0 14px;
+        }
+        .chart-box {
+            background: var(--s);
+            border: 1px solid var(--br);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        .chart-box-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .chart-box canvas {
+            max-height: 220px;
+        }
+        .dash-metrics {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            padding: 0 14px 12px;
+        }
+        .dm {
+            background: var(--s);
+            border: 1px solid var(--br);
+            border-radius: 12px;
+            padding: 14px;
+        }
+        .dm-val {
+            font-family: 'Syne', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--g), var(--c));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .dm-lbl {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 3px;
+        }
+        .ai-box {
+            margin: 0 14px 12px;
+            background: linear-gradient(135deg, rgba(136, 102, 255, 0.08), rgba(68, 136, 255, 0.08));
+            border: 1px solid rgba(136, 102, 255, 0.2);
+            border-radius: 14px;
+            padding: 14px;
+        }
+        .ai-box-title {
+            font-size: 11px;
+            color: var(--purple);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        .ai-box-text {
+            font-size: 12px;
+            color: #ccc;
+            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            background: var(--s);
+            border-top: 1px solid var(--br);
+            padding-bottom: var(--safe);
+            z-index: 200;
+        }
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 0 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            gap: 5px;
+        }
+        .nav-item i {
+            font-size: 18px;
+            transition: all 0.2s;
+        }
+        .nav-item.active {
+            color: var(--g);
+        }
+        .nav-item.active i {
+            filter: drop-shadow(0 0 6px var(--g));
+            transform: translateY(-1px);
+        }
+        .nav-item:active {
+            transform: scale(0.9);
+        }
+        .sheet-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 300;
+            display: none;
+            backdrop-filter: blur(4px);
+        }
+        .sheet-overlay.open {
+            display: flex;
+            align-items: flex-end;
+        }
+        .sheet {
+            background: var(--s);
+            border-radius: 22px 22px 0 0;
+            width: 100%;
+            max-height: 90dvh;
+            overflow-y: auto;
+            padding: 0 0 calc(20px + var(--safe));
+            transform: translateY(100%);
+            transition: transform 0.35s cubic-bezier(.4, 0, .2, 1);
+            border: 1px solid var(--br);
+            border-bottom: none;
+        }
+        .sheet-overlay.open .sheet {
+            transform: translateY(0);
+        }
+        .sheet-handle {
+            width: 36px;
+            height: 4px;
+            background: var(--br);
+            border-radius: 2px;
+            margin: 12px auto 16px;
+        }
+        .sheet-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 17px;
+            font-weight: 800;
+            padding: 0 18px 16px;
+            border-bottom: 1px solid var(--br);
+        }
+        .sheet-body {
+            padding: 18px;
+        }
+        .fgroup {
+            margin-bottom: 16px;
+        }
+        .fgroup label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 7px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .finput {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--br);
+            background: var(--t);
+            color: var(--tx);
+            font-size: 14px;
+            font-family: 'DM Sans', sans-serif;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+        .finput:focus {
+            border-color: var(--g);
+        }
+        .frow {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .factions {
+            display: flex;
+            gap: 10px;
+            padding: 0 18px;
+        }
+        .factions .fbtn {
+            flex: 1;
+            padding: 14px;
+            border-radius: 14px;
+            border: none;
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .factions .fbtn:active {
+            transform: scale(0.96);
+        }
+        .factions .fbtn.cancel {
+            background: var(--t);
+            color: var(--muted);
+            border: 1px solid var(--br);
+        }
+        .factions .fbtn.submit {
+            background: linear-gradient(135deg, var(--g), var(--c));
+            color: #000;
+        }
+        .factions .fbtn.danger {
+            background: linear-gradient(135deg, var(--red), #cc2244);
+            color: #fff;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--t);
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--g);
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-track {
+            background: var(--t);
+        }
+        .toast-container {
+            position: fixed;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+            width: 90%;
+        }
+        .toast {
+            background: var(--t);
+            border: 1px solid var(--br);
+            color: var(--tx);
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: slideDown 0.3s cubic-bezier(.4, 0, .2, 1);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .tlog-item {
+            padding: 10px 0;
+            border-bottom: 1px solid var(--br);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .tlog-item:last-child {
+            border-bottom: none;
+        }
+        .empty {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted);
+        }
+        .empty i {
+            font-size: 40px;
+            margin-bottom: 12px;
+            display: block;
+            opacity: 0.2;
+        }
+        .empty p {
+            font-size: 13px;
+        }
+        .fab {
+            position: fixed;
+            right: 18px;
+            bottom: calc(70px + var(--safe));
+            width: 52px;
+            height: 52px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--g), var(--c));
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            color: #000;
+            box-shadow: 0 6px 20px rgba(0, 255, 136, 0.3);
+            transition: all 0.2s;
+            z-index: 150;
+        }
+        .fab:active {
+            transform: scale(0.9);
+        }
+        .fab.purple {
+            background: linear-gradient(135deg, var(--purple), var(--blue));
+            box-shadow: 0 6px 20px rgba(136, 102, 255, 0.3);
+            color: #fff;
+        }
+        .fab.red {
+            background: linear-gradient(135deg, var(--red), #cc2244);
+            box-shadow: 0 6px 20px rgba(255, 68, 102, 0.3);
+            color: #fff;
+        }
+        .gtask-row {
+            background: var(--t);
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 8px;
+            border: 1px solid var(--br);
+        }
+        .gtask-row .finput {
+            margin-bottom: 8px;
+        }
+        .gtask-row .finput:last-child {
+            margin-bottom: 0;
+        }
+        .rm-btn {
+            background: rgba(255, 68, 102, 0.15);
+            border: none;
+            color: var(--red);
+            border-radius: 8px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 12px;
+            width: 100%;
+            margin-top: 6px;
+            font-family: 'DM Sans', sans-serif;
+        }
+        .subproj-item {
+            background: var(--t);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border: 1px solid var(--br);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .subproj-item-name {
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .subproj-item-meta {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+        ::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+        }
+        .faze-step-block {
+            background: rgba(255, 170, 34, 0.05);
+            border: 1px solid rgba(255, 170, 34, 0.2);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .faze-step-block h4 {
+            font-size: 11px;
+            color: var(--amber);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        .faze-delay-block {
+            background: rgba(255, 68, 102, 0.05);
+            border: 1px solid rgba(255, 68, 102, 0.2);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .faze-delay-block h4 {
+            font-size: 11px;
+            color: var(--red);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="topbar">
+            <div>
+                <div class="topbar-title"><i class="fas fa-project-diagram"></i> PM DASHBOARD</div>
+                <div class="topbar-sub" id="todayLabel"></div>
+            </div>
+            <div class="topbar-actions">
+                <div class="icon-btn" onclick="exportToExcel()" title="Excel Export"><i class="fas fa-file-excel"></i></div>
+                <div class="icon-btn accent" onclick="openFAB()"><i class="fas fa-plus"></i></div>
+            </div>
+        </div>
+        <div class="main" id="mainScroll">
+            <div class="page active" id="page-home">
+                <div class="kpi-strip">
+                    <div class="kpi"><div class="kpi-val" id="k-total">0</div><div class="kpi-lbl">Projekata</div></div>
+                    <div class="kpi"><div class="kpi-val" id="k-active">0</div><div class="kpi-lbl">Aktivnih</div></div>
+                    <div class="kpi"><div class="kpi-val" id="k-time">0h</div><div class="kpi-lbl">Sati</div></div>
+                    <div class="kpi"><div class="kpi-val" id="k-tasks">0</div><div class="kpi-lbl">Zadataka</div></div>
+                    <div class="kpi"><div class="kpi-val" id="k-gantt">0</div><div class="kpi-lbl">Gantti</div></div>
+                    <div class="kpi"><div class="kpi-val" id="k-week">0%</div><div class="kpi-lbl">Tjedni</div></div>
+                </div>
+                <div class="section-hdr">
+                    <h2>Projekti</h2>
+                    <select class="select-pill" id="projFilter" onchange="renderProjects()">
+                        <option value="all">Svi</option>
+                        <option value="running">Aktivni</option>
+                        <option value="upcoming">Nadolazeći</option>
+                        <option value="completed">Završeni</option>
+                    </select>
+                </div>
+                <div id="projectsList"></div>
+            </div>
+            <div class="page" id="page-habit">
+                <div class="habit-controls-bar">
+                    <select class="select-pill" id="hProjFilter" onchange="renderHabit()">
+                        <option value="all">Svi projekti</option>
+                    </select>
+                    <select class="select-pill" id="hMonth" onchange="onHabitMonthChange()">
+                        <option value="0">Januar</option><option value="1">Februar</option><option value="2">Mart</option>
+                        <option value="3">April</option><option value="4">Maj</option><option value="5">Juni</option>
+                        <option value="6">Juli</option><option value="7">Avgust</option><option value="8">Septembar</option>
+                        <option value="9">Oktobar</option><option value="10">Novembar</option><option value="11">Decembar</option>
+                    </select>
+                    <select class="select-pill" id="hYear" onchange="onHabitYearChange()">
+                        <option>2024</option><option>2025</option><option>2026</option><option>2027</option>
+                    </select>
+                </div>
+                <div class="habit-month-label" id="habitMonthLabel"></div>
+                <div class="habit-scroll-outer">
+                    <div class="habit-grid" id="habitGrid"></div>
+                </div>
+                <div class="habit-stats-row">
+                    <div class="hstat"><div class="hstat-val" id="hs-monthly">0%</div><div class="hstat-lbl">Progres</div></div>
+                    <div class="hstat"><div class="hstat-val" id="hs-tasks">0</div><div class="hstat-lbl">Zadataka</div></div>
+                    <div class="hstat"><div class="hstat-val" id="hs-streak">0</div><div class="hstat-lbl">Streak</div></div>
+                    <div class="hstat"><div class="hstat-val" id="hs-consistency">0%</div><div class="hstat-lbl">Konzistentnost</div></div>
+                </div>
+            </div>
+            <div class="page" id="page-gantt">
+                <div class="section-hdr">
+                    <h2>Gantt Dijagrami</h2>
+                    <span class="badge" id="ganttBadge">0</span>
+                </div>
+                <div id="ganttList"></div>
+            </div>
+            <div class="page" id="page-cal">
+                <div class="cal-nav">
+                    <div class="nav-btn" onclick="prevCalMonth()"><i class="fas fa-chevron-left"></i></div>
+                    <div class="cal-nav-title" id="calMonthLabel"></div>
+                    <div class="nav-btn" onclick="nextCalMonth()"><i class="fas fa-chevron-right"></i></div>
+                </div>
+                <div class="cal-grid">
+                    <div class="cal-day-names">
+                        <div class="cdn">Po</div><div class="cdn">Ut</div><div class="cdn">Sr</div>
+                        <div class="cdn">Če</div><div class="cdn">Pe</div><div class="cdn">Su</div><div class="cdn">Ne</div>
+                    </div>
+                    <div class="cal-days" id="calDays"></div>
+                </div>
+                <div id="calEvents" style="padding:14px;"></div>
+            </div>
+            <div class="page" id="page-dash">
+                <div class="dash-metrics">
+                    <div class="dm"><div class="dm-val" id="dTotal">0</div><div class="dm-lbl">Projekata ukupno</div></div>
+                    <div class="dm"><div class="dm-val" id="dBudget">0€</div><div class="dm-lbl">Ukupni budžet</div></div>
+                    <div class="dm"><div class="dm-val" id="dTeam">0</div><div class="dm-lbl">Ukupni tim</div></div>
+                    <div class="dm"><div class="dm-val" id="dComplexity">0</div><div class="dm-lbl">Avg kompleksnost</div></div>
+                </div>
+                <div class="dash-charts">
+                    <div class="chart-box">
+                        <div class="chart-box-title"><i class="fas fa-chart-pie" style="color:var(--g);"></i> Po kategorijama</div>
+                        <canvas id="cDonut"></canvas>
+                    </div>
+                    <div class="chart-box">
+                        <div class="chart-box-title"><i class="fas fa-chart-bar" style="color:var(--blue);"></i> Napredak projekata</div>
+                        <canvas id="cBar"></canvas>
+                    </div>
+                    <div class="chart-box">
+                        <div class="chart-box-title"><i class="fas fa-clock" style="color:var(--amber);"></i> Sati po projektu</div>
+                        <canvas id="cTime"></canvas>
+                    </div>
+                </div>
+                <div class="ai-box">
+                    <div class="ai-box-title"><i class="fas fa-robot"></i> AI Analiza</div>
+                    <div class="ai-box-text" id="aiText">Analiziram...</div>
+                </div>
+            </div>
+        </div>
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="navigate('home',this)">
+                <i class="fas fa-home"></i><span>Početna</span>
+            </div>
+            <div class="nav-item" onclick="navigate('habit',this)">
+                <i class="fas fa-check-square"></i><span>Navike</span>
+            </div>
+            <div class="nav-item" onclick="navigate('gantt',this)">
+                <i class="fas fa-stream"></i><span>Gantt</span>
+            </div>
+            <div class="nav-item" onclick="navigate('cal',this)">
+                <i class="fas fa-calendar-alt"></i><span>Kalendar</span>
+            </div>
+            <div class="nav-item" onclick="navigate('dash',this)">
+                <i class="fas fa-chart-bar"></i><span>Analiza</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- FAB overlay -->
+    <div class="sheet-overlay" id="fabOverlay" onclick="closeFAB()">
+        <div class="sheet" style="padding-bottom:20px;max-height:auto;" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">Dodaj novo</div>
+            <div style="padding:16px;display:flex;flex-direction:column;gap:10px;">
+                <button class="fbtn submit" style="padding:16px;border-radius:14px;border:none;background:linear-gradient(135deg,var(--g),var(--c));color:#000;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;" onclick="closeFAB();openProjectSheet()">
+                    <i class="fas fa-project-diagram"></i> Novi projekt
+                </button>
+                <button class="fbtn" style="padding:16px;border-radius:14px;border:1px solid rgba(136,102,255,0.3);background:rgba(136,102,255,0.1);color:var(--purple);font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;" onclick="closeFAB();openHabitSheet()">
+                    <i class="fas fa-check-square"></i> Novi habit zadatak
+                </button>
+                <button class="fbtn" style="padding:16px;border-radius:14px;border:1px solid rgba(231,76,60,0.3);background:rgba(231,76,60,0.1);color:var(--red);font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;" onclick="closeFAB();openGanttSheet()">
+                    <i class="fas fa-stream"></i> Novi Gantt dijagram
+                </button>
+                <button class="fbtn" style="padding:16px;border-radius:14px;border:1px solid rgba(255,170,34,0.4);background:rgba(255,170,34,0.08);color:var(--amber);font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;" onclick="closeFAB();openFazeSheet()">
+                    <i class="fas fa-layer-group"></i> Faze projekta
+                </button>
+                <button class="fbtn cancel" style="padding:14px;border-radius:14px;background:var(--t);border:1px solid var(--br);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;" onclick="closeFAB()">Odustani</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROJECT SHEET -->
+    <div class="sheet-overlay" id="projectSheet">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title" id="projSheetTitle">Novi projekt</div>
+            <div class="sheet-body">
+                <input type="hidden" id="pEditId">
+                <div class="fgroup"><label>Naziv *</label><input class="finput" id="pName" placeholder="Naziv projekta"></div>
+                <div class="fgroup"><label>Kategorija</label><input class="finput" id="pCat" placeholder="AGRO, ESP, Posao..." list="catDL"><datalist id="catDL"><option value="AGRO"><option value="ESP"><option value="Posao"><option value="Osobni"><option value="Edukacija"><option value="Zdravlje"></datalist></div>
+                <div class="frow">
+                    <div class="fgroup"><label>Početak *</label><input class="finput" type="datetime-local" id="pStart"></div>
+                    <div class="fgroup"><label>Kraj *</label><input class="finput" type="datetime-local" id="pEnd"></div>
+                </div>
+                <div class="fgroup"><label>Napredak: <span id="pProgVal">0%</span></label><input type="range" id="pProg" min="0" max="100" value="0" oninput="document.getElementById('pProgVal').textContent=this.value+'%'"></div>
+                <div class="fgroup"><label>Status</label><select class="finput" id="pStatus"><option value="running">Aktivan</option><option value="upcoming">Nadolazeći</option><option value="completed">Završen</option></select></div>
+                <div class="frow">
+                    <div class="fgroup"><label>Budžet (€)</label><input class="finput" type="number" id="pBudget" placeholder="0" min="0"></div>
+                    <div class="fgroup"><label>Veličina tima</label><input class="finput" type="number" id="pTeam" placeholder="1" min="1"></div>
+                </div>
+                <div class="fgroup"><label>Prioritet</label><select class="finput" id="pPriority"><option value="low">Nizak</option><option value="medium" selected>Srednji</option><option value="high">Visok</option></select></div>
+                <div class="fgroup"><label>Klijent</label><input class="finput" id="pClient" placeholder="Ime klijenta"></div>
+            </div>
+            <div class="factions">
+                <button class="fbtn cancel" onclick="closeProjectSheet()">Odustani</button>
+                <button class="fbtn submit" onclick="saveProject()">Spremi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HABIT SHEET -->
+    <div class="sheet-overlay" id="habitSheet">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">Novi habit zadatak</div>
+            <div class="sheet-body">
+                <div class="fgroup"><label>Naziv zadatka *</label><input class="finput" id="hTaskName" placeholder="npr. 🌅 Morning Routine"></div>
+                <div class="fgroup"><label>Projekt (opcionalno)</label><select class="finput" id="hTaskProj"><option value="">Bez projekta</option></select></div>
+            </div>
+            <div class="factions">
+                <button class="fbtn cancel" onclick="closeHabitSheet()">Odustani</button>
+                <button class="fbtn submit" onclick="saveHabit()">Dodaj</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GANTT SHEET -->
+    <div class="sheet-overlay" id="ganttSheet">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title" id="gSheetTitle">Novi Gantt dijagram</div>
+            <div class="sheet-body">
+                <input type="hidden" id="gEditId">
+                <div class="fgroup"><label>Naziv *</label><input class="finput" id="gName" placeholder="npr. Gantt_Projekt_2026"></div>
+                <div class="frow">
+                    <div class="fgroup"><label>Početak *</label><input class="finput" type="date" id="gStart"></div>
+                    <div class="fgroup"><label>Kraj *</label><input class="finput" type="date" id="gEnd"></div>
+                </div>
+                <div style="background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.2);border-radius:10px;padding:12px;margin-bottom:16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <span style="font-size:12px;font-weight:700;color:var(--red);">Stavke / Zadaci</span>
+                        <button type="button" onclick="addGTaskRow()" style="background:rgba(231,76,60,0.2);border:1px solid rgba(231,76,60,0.3);color:var(--red);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:11px;font-weight:600;font-family:'DM Sans',sans-serif;">+ Dodaj</button>
+                    </div>
+                    <div id="gTaskRows"></div>
+                </div>
+            </div>
+            <div class="factions">
+                <button class="fbtn cancel" onclick="closeGanttSheet()">Odustani</button>
+                <button class="fbtn submit" onclick="saveGantt()" style="background:linear-gradient(135deg,var(--red),#cc2244);color:#fff;">Spremi Gantt</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TIME TRACK SHEET -->
+    <div class="sheet-overlay" id="timeSheet">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">Evidencija sati — <span id="tProjName" style="color:var(--blue);"></span></div>
+            <div class="sheet-body">
+                <div class="frow">
+                    <div class="fgroup"><label>Sati</label><input class="finput" type="number" id="tHours" value="1" min="0.5" step="0.5"></div>
+                    <div class="fgroup"><label>Datum</label><input class="finput" type="date" id="tDate"></div>
+                </div>
+                <div class="fgroup"><label>Opis</label><textarea class="finput" id="tDesc" rows="2" placeholder="Šta ste radili..."></textarea></div>
+                <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Prethodna evidencija</div>
+                <div id="tHistory" style="background:var(--t);border-radius:10px;padding:10px;max-height:150px;overflow-y:auto;"></div>
+            </div>
+            <div class="factions">
+                <button class="fbtn cancel" onclick="closeTimeSheet()">Zatvori</button>
+                <button class="fbtn submit" onclick="saveTime()">Spremi sate</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SUBPROJECT SHEET -->
+    <div class="sheet-overlay" id="subSheet">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">Novi podprojekt</div>
+            <div class="sheet-body">
+                <input type="hidden" id="spParentId">
+                <div id="spExistingList" style="margin-bottom:16px;"></div>
+                <div style="font-size:12px;font-weight:700;color:var(--g);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px;">Dodaj novi:</div>
+                <div class="fgroup"><label>Naziv *</label><input class="finput" id="spName" placeholder="Naziv podprojekta"></div>
+                <div class="frow">
+                    <div class="fgroup"><label>Početak</label><input class="finput" type="datetime-local" id="spStart"></div>
+                    <div class="fgroup"><label>Rok</label><input class="finput" type="datetime-local" id="spDeadline"></div>
+                </div>
+                <div class="fgroup"><label>Prioritet</label><select class="finput" id="spPriority"><option>Visok</option><option>Srednji</option><option>Nizak</option></select></div>
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+                    <input type="checkbox" id="spHabit" checked style="width:18px;height:18px;accent-color:var(--g);">
+                    <label for="spHabit" style="font-size:13px;">Dodaj u Habit Tracker</label>
+                </div>
+            </div>
+            <div class="factions">
+                <button class="fbtn cancel" onclick="closeSubSheet()">Odustani</button>
+                <button class="fbtn submit" onclick="saveSubproject()">Dodaj</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FAZE SHEET -->
+    <div class="sheet-overlay" id="fazeSheet">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title" id="fazeSheetTitle">Faze projekta</div>
+            <div class="sheet-body">
+                <div class="fgroup">
+                    <label>Odaberi projekat *</label>
+                    <select class="finput" id="fazeProjectSelect"></select>
+                </div>
+
+                <!-- KORACI -->
+                <div class="faze-step-block">
+                    <h4><i class="fas fa-list-ol"></i> Koraci</h4>
+                    <div id="fazeStepsContainer"></div>
+                    <button type="button" class="fbtn" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;background:rgba(255,170,34,0.15);border:1px solid rgba(255,170,34,0.3);color:var(--amber);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;" onclick="addFazeStep()">
+                        <i class="fas fa-plus"></i> Dodaj korak
+                    </button>
+                </div>
+
+                <!-- ZASTOJI -->
+                <div class="faze-delay-block">
+                    <h4><i class="fas fa-exclamation-triangle"></i> Zastoji</h4>
+                    <div id="fazeDelaysContainer"></div>
+                    <button type="button" class="fbtn" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;background:rgba(255,68,102,0.15);border:1px solid rgba(255,68,102,0.3);color:var(--red);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;" onclick="addFazeDelay()">
+                        <i class="fas fa-plus"></i> Dodaj zastoj
+                    </button>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+                    <input type="checkbox" id="fazeHabitCheckbox" style="width:18px;height:18px;accent-color:var(--g);">
+                    <label for="fazeHabitCheckbox" style="font-size:13px;">Dodaj u Habit Tracker (automatsko popunjavanje datuma)</label>
+                </div>
+            </div>
+            <div class="factions">
+                <button class="fbtn cancel" onclick="closeFazeSheet()">Odustani</button>
+                <button class="fbtn submit" onclick="saveFaze()">Sačuvaj Faze</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toasts"></div>
+
+    <script>
+        const TODAY = new Date();
+        let projects = [],
+            habits = [],
+            ganttDiagrams = [],
+            timeTracking = {},
+            calendarEvents = {};
+        let currentPage = 'home';
+        let calMonth = TODAY.getMonth(),
+            calYear = TODAY.getFullYear();
+        let habitMonth = TODAY.getMonth(),
+            habitYear = TODAY.getFullYear();
+        let editingProjId = null,
+            currentTimeProjId = null,
+            currentSubProjId = null;
+        let editingGanttId = null;
+        let cDonut = null,
+            cBar = null,
+            cTime = null;
+
+        const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#00ff88', '#ff4466',
+            '#8866ff'
+        ];
+        const MONTH_NAMES = ['Januar', 'Februar', 'Mart', 'April', 'Maj', 'Juni', 'Juli', 'Avgust', 'Septembar', 'Oktobar',
+            'Novembar', 'Decembar'
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('todayLabel').textContent = TODAY.toLocaleDateString('hr-HR', { weekday: 'long',
+                day: 'numeric', month: 'long', year: 'numeric' });
+            document.getElementById('hMonth').value = habitMonth;
+            const ySel = document.getElementById('hYear');
+            let found = false;
+            for (let o of ySel.options)
+                if (parseInt(o.value) === habitYear) { o.selected = true;
+                    found = true; break; }
+            if (!found) {
+                const opt = document.createElement('option');
+                opt.value = habitYear;
+                opt.textContent = habitYear;
+                opt.selected = true;
+                ySel.insertBefore(opt, ySel.firstChild);
+            }
+            loadData();
+            renderAll();
+            navigate('home', document.querySelector('.nav-item'));
+        });
+
+        function renderAll() {
+            renderProjects();
+            renderHabit();
+            renderGantt();
+            renderCalendar();
+            updateKPIs();
+            updateHabitProjFilter();
+            updateHabitProjSheetFilter();
+            if (currentPage === 'dash') renderDashCharts();
+        }
+
+        function save() {
+            localStorage.setItem('pm_projects', JSON.stringify(projects));
+            localStorage.setItem('pm_habits', JSON.stringify(habits));
+            localStorage.setItem('pm_gantt', JSON.stringify(ganttDiagrams));
+            localStorage.setItem('pm_time', JSON.stringify(timeTracking));
+        }
+
+        function loadData() {
+            const sp = localStorage.getItem('pm_projects');
+            const sh = localStorage.getItem('pm_habits');
+            const sg = localStorage.getItem('pm_gantt');
+            const st = localStorage.getItem('pm_time');
+            if (sp) projects = JSON.parse(sp);
+            if (sh) habits = JSON.parse(sh);
+            if (sg) ganttDiagrams = JSON.parse(sg);
+            if (st) timeTracking = JSON.parse(st);
+            if (!projects.length) initSamples();
+            if (!habits.length) initHabits();
+            projects.forEach(p => { if (!p.phases) p.phases = []; });
+            updateCalEvents();
+        }
+
+        function initSamples() {
+            const y = TODAY.getFullYear(),
+                m = String(TODAY.getMonth() + 1).padStart(2, '0');
+            projects = [
+                { id: 1, name: 'AGRO - Digitalizacija farme', category: 'AGRO', start: `${y}-${m}-01T09:00`,
+                    end: `${y}-06-30T17:00`, progress: 45, status: 'running', budget: 25000, teamSize: 5,
+                    priority: 'high', riskLevel: 'medium', satisfaction: 8, complexity: 7, client: 'Farma Marković',
+                    timeSpent: [{ id: 1, hours: 40, date: `${y}-${m}-05`, description: 'Analiza zahtjeva' }],
+                    subprojects: [{ id: 101, name: 'UI dizajn', start: `${y}-${m}-05T09:00`,
+                        deadline: `${y}-05-15T17:00`, priority: 'Visok' }], phases: [],
+                createdAt: new Date().toISOString() },
+                { id: 2, name: 'ESP32 IoT Monitoring', category: 'ESP', start: `${y}-${m}-10T10:00`,
+                    end: `${y}-09-30T18:00`, progress: 70, status: 'running', budget: 12000, teamSize: 3,
+                    priority: 'medium', riskLevel: 'low', satisfaction: 9, complexity: 6, client: 'Tech Solutions',
+                    timeSpent: [{ id: 2, hours: 50, date: `${y}-${m}-12`, description: 'Razvoj firmware' }],
+                    subprojects: [], phases: [], createdAt: new Date().toISOString() }
+            ];
+            save();
+        }
+
+        function initHabits() {
+            const y = habitYear,
+                m = String(habitMonth + 1).padStart(2, '0');
+            habits = [
+                { id: 1, name: '🌅 Morning Routine', category: 'Osobni', color: '#8866ff', projectId: null,
+                    projectName: null, created: `${y}-${m}-01`, days: { [`${y}-${m}-01`]: true, [`${y}-${m}-02`]: true,
+                        [`${y}-${m}-03`]: true } },
+                { id: 2, name: '💼 AGRO Rad', category: 'AGRO', color: '#00ff88', projectId: 1,
+                    projectName: 'AGRO - Digitalizacija farme', created: `${y}-${m}-01`, days: { [`${y}-${m}-02`]: true,
+                        [`${y}-${m}-03`]: true } }
+            ];
+            save();
+        }
+
+        function updateCalEvents() {
+            calendarEvents = {};
+            projects.forEach(p => {
+                addCalEv(p.start.split('T')[0], `🚀 Početak: ${p.name}`, p.name);
+                addCalEv(p.end.split('T')[0], `🏁 Rok: ${p.name}`, p.name);
+                if (p.subprojects) p.subprojects.forEach(s => {
+                    if (s.start) addCalEv(s.start.split('T')[0], `📌 ${s.name}`, p.name);
+                    if (s.deadline) addCalEv(s.deadline.split('T')[0], `⏰ Rok: ${s.name}`, p.name);
+                });
+            });
+        }
+
+        function addCalEv(date, name, proj) {
+            if (!calendarEvents[date]) calendarEvents[date] = [];
+            calendarEvents[date].push({ name, proj });
+        }
+
+        function navigate(page, el) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + page).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            el.classList.add('active');
+            currentPage = page;
+            document.getElementById('mainScroll').scrollTop = 0;
+            if (page === 'dash') setTimeout(renderDashCharts, 100);
+        }
+
+        function renderProjects() {
+            const el = document.getElementById('projectsList');
+            let list = [...projects];
+            const fv = document.getElementById('projFilter').value;
+            if (fv !== 'all') list = list.filter(p => p.status === fv);
+            if (!list.length) {
+                el.innerHTML =
+                    `<div class="empty"><i class="fas fa-folder-open"></i><p>Nema projekata.<br>Dodajte novi projekt.</p></div>`;
+                return;
+            }
+            el.innerHTML = list.map(p => {
+                const totalT = (p.timeSpent || []).reduce((s, e) => s + e.hours, 0);
+                const catCls = getCatClass(p.category);
+                const dotCls = p.status === 'running' ? 'dot-run' : p.status === 'upcoming' ? 'dot-up' : 'dot-done';
+                const statusTxt = p.status === 'running' ? 'Aktivan' : p.status === 'upcoming' ? 'Nadolazeći' :
+                    'Završen';
+                const sd = new Date(p.start).toLocaleDateString('hr-HR', { day: 'numeric', month: 'short' });
+                const ed = new Date(p.end).toLocaleDateString('hr-HR', { day: 'numeric', month: 'short',
+                year: 'numeric' });
+                const daysLeft = Math.ceil((new Date(p.end) - TODAY) / (86400000));
+                const daysLabel = p.status === 'completed' ? 'Završen' : daysLeft < 0 ? `Kasni ${Math.abs(daysLeft)}d` :
+                    daysLeft === 0 ? 'Danas istječe' : `${daysLeft}d preostalo`;
+                const daysColor = p.status === 'completed' ? 'var(--muted)' : daysLeft < 0 ? 'var(--red)' : daysLeft <
+                    14 ? 'var(--amber)' : 'var(--muted)';
+                const phaseCount = (p.phases || []).length;
+                return `<div class="project-card" id="projCard${p.id}">
+                    <div class="project-card-top"><div class="project-name">${p.name}</div><div class="status-dot ${dotCls}"></div></div>
+                    <div class="project-meta">
+                        <span class="tag ${catCls}">${p.category}</span>
+                        <span class="tag" style="background:rgba(255,255,255,0.05);color:var(--muted);">${statusTxt}</span>
+                        ${p.priority==='high'?'<span class="tag" style="background:rgba(255,68,102,0.1);color:var(--red);">⚡ Visok</span>':''}
+                        ${phaseCount>0?`<span class="tag" style="background:rgba(255,170,34,0.1);color:var(--amber);"><i class="fas fa-layer-group"></i> ${phaseCount} faza</span>`:''}
+                    </div>
+                    <div class="prog-bar"><div class="prog-fill" style="width:${p.progress}%"></div></div>
+                    <div class="project-footer"><div class="project-time">${sd} → ${ed} · ${totalT}h</div><div class="project-pct">${p.progress}%</div></div>
+                    <div style="font-size:10px;color:${daysColor};margin-top:5px;">${daysLabel}</div>
+                    <div class="project-actions">
+                        <button class="proj-btn blue" onclick="openSubSheet(${p.id})"><i class="fas fa-sitemap"></i> Podprojekti</button>
+                        <button class="proj-btn green" onclick="openTimeSheet(${p.id})"><i class="fas fa-clock"></i> Sati</button>
+                        <button class="proj-btn amber" onclick="openFazeSheet(${p.id})"><i class="fas fa-layer-group"></i> Faze</button>
+                        <button class="proj-btn" onclick="editProject(${p.id})"><i class="fas fa-edit"></i></button>
+                        <button class="proj-btn red" onclick="deleteProject(${p.id})"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function updateKPIs() {
+            document.getElementById('k-total').textContent = projects.length;
+            document.getElementById('k-active').textContent = projects.filter(p => p.status === 'running').length;
+            let tt = 0;
+            projects.forEach(p => { tt += (p.timeSpent || []).reduce((s, e) => s + e.hours, 0); });
+            document.getElementById('k-time').textContent = tt + 'h';
+            let tasks = 0;
+            projects.forEach(p => { tasks += (p.subprojects || []).length; });
+            document.getElementById('k-tasks').textContent = tasks;
+            document.getElementById('k-gantt').textContent = ganttDiagrams.length;
+            let wc = 0,
+                wt = 0;
+            const ws = new Date(TODAY);
+            ws.setDate(ws.getDate() - ((ws.getDay() || 7) - 1));
+            habits.forEach(h => { for (let i = 0; i < 7; i++) { const d = new Date(ws);
+                    d.setDate(d.getDate() + i); const ds = d.toISOString().split('T')[0];
+                    wt++; if (h.days && h.days[ds]) wc++; } });
+            document.getElementById('k-week').textContent = wt > 0 ? Math.round(wc / wt * 100) + '%' : '0%';
+        }
+
+        function openProjectSheet(editId) {
+            editingProjId = editId || null;
+            document.getElementById('projSheetTitle').textContent = editId ? 'Uredi projekt' : 'Novi projekt';
+            if (editId) {
+                const p = projects.find(x => x.id === editId);
+                if (!p) return;
+                document.getElementById('pEditId').value = p.id;
+                document.getElementById('pName').value = p.name;
+                document.getElementById('pCat').value = p.category;
+                document.getElementById('pStart').value = p.start.slice(0, 16);
+                document.getElementById('pEnd').value = p.end.slice(0, 16);
+                document.getElementById('pProg').value = p.progress;
+                document.getElementById('pProgVal').textContent = p.progress + '%';
+                document.getElementById('pStatus').value = p.status;
+                document.getElementById('pBudget').value = p.budget || '';
+                document.getElementById('pTeam').value = p.teamSize || '';
+                document.getElementById('pPriority').value = p.priority || 'medium';
+                document.getElementById('pClient').value = p.client || '';
+            } else {
+                document.getElementById('pEditId').value = '';
+                document.getElementById('pName').value = '';
+                document.getElementById('pCat').value = '';
+                const now = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate(), 9, 0);
+                document.getElementById('pStart').value = now.toISOString().slice(0, 16);
+                const end = new Date(now);
+                end.setMonth(end.getMonth() + 1);
+                document.getElementById('pEnd').value = end.toISOString().slice(0, 16);
+                document.getElementById('pProg').value = 0;
+                document.getElementById('pProgVal').textContent = '0%';
+                document.getElementById('pStatus').value = 'running';
+                document.getElementById('pBudget').value = '';
+                document.getElementById('pTeam').value = '';
+                document.getElementById('pPriority').value = 'medium';
+                document.getElementById('pClient').value = '';
+            }
+            document.getElementById('projectSheet').classList.add('open');
+        }
+
+        function closeProjectSheet() { document.getElementById('projectSheet').classList.remove('open'); }
+
+        function saveProject() {
+            const name = document.getElementById('pName').value.trim();
+            const cat = document.getElementById('pCat').value.trim() || 'Ostalo';
+            const start = document.getElementById('pStart').value;
+            const end = document.getElementById('pEnd').value;
+            if (!name || !start || !end) { toast('Popunite obavezna polja!', 'warning'); return; }
+            const data = {
+                name,
+                category: cat,
+                start,
+                end,
+                progress: parseInt(document.getElementById('pProg').value),
+                status: document.getElementById('pStatus').value,
+                budget: parseInt(document.getElementById('pBudget').value) || 0,
+                teamSize: parseInt(document.getElementById('pTeam').value) || 1,
+                priority: document.getElementById('pPriority').value,
+                riskLevel: 'medium',
+                satisfaction: 7,
+                complexity: 5,
+                client: document.getElementById('pClient').value.trim()
+            };
+            if (editingProjId) {
+                const idx = projects.findIndex(p => p.id === editingProjId);
+                if (idx !== -1) { Object.assign(projects[idx], data);
+                    toast(`"${name}" ažuriran!`, 'success'); }
+            } else {
+                projects.push({ id: Date.now(), ...data, timeSpent: [], subprojects: [], phases: [],
+                    createdAt: new Date().toISOString() });
+                toast(`"${name}" kreiran!`, 'success');
+            }
+            save();
+            updateCalEvents();
+            renderProjects();
+            renderCalendar();
+            updateHabitProjFilter();
+            updateHabitProjSheetFilter();
+            updateKPIs();
+            closeProjectSheet();
+        }
+
+        function editProject(id) { openProjectSheet(id); }
+
+        function deleteProject(id) {
+            if (!confirm('Obrisati projekt?')) return;
+            const p = projects.find(x => x.id === id);
+            projects = projects.filter(x => x.id !== id);
+            habits = habits.filter(h => h.projectId !== id);
+            delete timeTracking[id];
+            save();
+            updateCalEvents();
+            renderProjects();
+            renderHabit();
+            updateKPIs();
+            updateHabitProjFilter();
+            updateHabitProjSheetFilter();
+            toast(`"${p.name}" obrisan!`, 'info');
+        }
+
+        function renderHabit() {
+            const MNAMES = ['Januar', 'Februar', 'Mart', 'April', 'Maj', 'Juni', 'Juli', 'Avgust', 'Septembar', 'Oktobar',
+                'Novembar', 'Decembar'
+            ];
+            document.getElementById('habitMonthLabel').textContent = `${MNAMES[habitMonth]} ${habitYear}`;
+            const daysInMonth = new Date(habitYear, habitMonth + 1, 0).getDate();
+            const selProj = document.getElementById('hProjFilter').value;
+            let list = habits;
+            if (selProj !== 'all') list = habits.filter(h => h.projectId == selProj);
+            const grid = document.getElementById('habitGrid');
+            grid.style.setProperty('--dc', daysInMonth);
+            grid.innerHTML = '';
+            const hnc = makeEl('div', 'hcell hdr name-col');
+            hnc.textContent = 'ZADATAK';
+            grid.appendChild(hnc);
+            const dayNames = ['Ne', 'Po', 'Ut', 'Sr', 'Če', 'Pe', 'Su'];
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dt = new Date(habitYear, habitMonth, d);
+                const isToday = dt.toDateString() === TODAY.toDateString();
+                const hd = makeEl('div', 'hcell hdr');
+                if (isToday) hd.style.cssText =
+                    'background:rgba(0,255,136,0.1);color:var(--g);border-bottom:2px solid var(--g);';
+                hd.innerHTML =
+                    `<div style="text-align:center;"><div style="font-size:8px;color:var(--muted);">${dayNames[dt.getDay()]}</div><div style="font-size:12px;font-weight:700;">${d}</div></div>`;
+                grid.appendChild(hd);
+            }
+            list.forEach(habit => {
+                const nc = makeEl('div', 'hcell name-col');
+                nc.innerHTML = `<div style="display:flex;align-items:center;gap:6px;width:100%;">
+                    <div style="width:3px;height:22px;background:${habit.color};border-radius:2px;flex-shrink:0;"></div>
+                    <span class="habit-name-text">${habit.name}</span>
+                    <div onclick="deleteHabit(${habit.id})" style="margin-left:auto;opacity:0.4;cursor:pointer;flex-shrink:0;font-size:10px;"><i class="fas fa-times"></i></div>
+                </div>`;
+                grid.appendChild(nc);
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const ds =
+                        `${habitYear}-${String(habitMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                    const done = habit.days && habit.days[ds];
+                    const dc = makeEl('div', `hcell day-cell${done?' done':''}`);
+                    dc.onclick = () => toggleHabit(habit.id, ds);
+                    dc.innerHTML = `<div class="hcheck${done?' on':''}">${done?'<i class="fas fa-check"></i>':''}</div>`;
+                    grid.appendChild(dc);
+                }
+            });
+            if (!list.length) {
+                const e = makeEl('div', '');
+                e.style.cssText =
+                    'grid-column:1/-1;text-align:center;padding:20px;color:var(--muted);font-size:12px;';
+                e.textContent = 'Nema zadataka. Dodajte novi pritiskom na +.';
+                grid.appendChild(e);
+            }
+            updateHabitStats(daysInMonth);
+        }
+
+        function updateHabitStats(daysInMonth) {
+            if (!daysInMonth) daysInMonth = new Date(habitYear, habitMonth + 1, 0).getDate();
+            let total = habits.length * daysInMonth,
+                done = 0,
+                maxStreak = 0;
+            habits.forEach(h => {
+                let s = 0;
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const ds =
+                        `${habitYear}-${String(habitMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                    if (h.days && h.days[ds]) { done++;
+                        s++; if (s > maxStreak) maxStreak = s; } else s = 0;
+                }
+            });
+            const rate = total > 0 ? Math.round(done / total * 100) : 0;
+            document.getElementById('hs-monthly').textContent = rate + '%';
+            document.getElementById('hs-tasks').textContent = habits.length;
+            document.getElementById('hs-streak').textContent = maxStreak;
+            document.getElementById('hs-consistency').textContent = rate + '%';
+        }
+
+        function toggleHabit(id, ds) {
+            const h = habits.find(x => x.id === id);
+            if (!h) return;
+            if (!h.days) h.days = {};
+            if (h.days[ds]) delete h.days[ds];
+            else h.days[ds] = true;
+            save();
+            renderHabit();
+            updateKPIs();
+        }
+
+        function deleteHabit(id) {
+            if (!confirm('Obrisati habit zadatak?')) return;
+            habits = habits.filter(h => h.id !== id);
+            save();
+            renderHabit();
+        }
+
+        function updateHabitProjFilter() {
+            const sel = document.getElementById('hProjFilter');
+            sel.innerHTML = '<option value="all">Svi projekti</option>';
+            projects.forEach(p => { const o = document.createElement('option');
+                o.value = p.id;
+                o.textContent = p.name;
+                sel.appendChild(o); });
+        }
+
+        function updateHabitProjSheetFilter() {
+            const sel = document.getElementById('hTaskProj');
+            sel.innerHTML = '<option value="">Bez projekta</option>';
+            projects.forEach(p => { const o = document.createElement('option');
+                o.value = p.id;
+                o.textContent = p.name;
+                sel.appendChild(o); });
+        }
+
+        function onHabitMonthChange() { habitMonth = parseInt(document.getElementById('hMonth').value);
+            renderHabit(); }
+
+        function onHabitYearChange() { habitYear = parseInt(document.getElementById('hYear').value);
+            renderHabit(); }
+
+        function openHabitSheet() { document.getElementById('hTaskName').value = '';
+            updateHabitProjSheetFilter();
+            document.getElementById('habitSheet').classList.add('open'); }
+
+        function closeHabitSheet() { document.getElementById('habitSheet').classList.remove('open'); }
+
+        function saveHabit() {
+            const name = document.getElementById('hTaskName').value.trim();
+            if (!name) { toast('Unesite naziv!', 'warning'); return; }
+            const projId = document.getElementById('hTaskProj').value;
+            const proj = projId ? projects.find(p => p.id == projId) : null;
+            habits.push({
+                id: Date.now(),
+                name,
+                category: proj ? proj.category : 'Osobni',
+                color: COLORS[Math.floor(Math.random() * COLORS.length)],
+                projectId: projId ? parseInt(projId) : null,
+                projectName: proj ? proj.name : null,
+                created: TODAY.toISOString().split('T')[0],
+                days: {}
+            });
+            save();
+            renderHabit();
+            updateKPIs();
+            toast(`"${name}" dodan!`, 'success');
+            closeHabitSheet();
+        }
+
+        function renderGantt() {
+            const el = document.getElementById('ganttList');
+            document.getElementById('ganttBadge').textContent = ganttDiagrams.length;
+            if (!ganttDiagrams.length) {
+                el.innerHTML =
+                    `<div class="empty"><i class="fas fa-stream"></i><p>Nema Gantt dijagrama.<br>Dodajte novi pritiskom na +.</p></div>`;
+                return;
+            }
+            el.innerHTML = '';
+            ganttDiagrams.forEach(g => {
+                const div = makeEl('div', 'gantt-card');
+                div.innerHTML = `
+                    <div class="gantt-card-hdr">
+                        <div><div class="gantt-card-title"><i class="fas fa-stream" style="color:var(--red);margin-right:6px;"></i>${g.name}</div><div class="gantt-card-dates">${fmtDate(g.projectStart)} → ${fmtDate(g.projectEnd)}</div></div>
+                        <div style="display:flex;gap:8px;">
+                            <div class="icon-btn" onclick="editGantt(${g.id})"><i class="fas fa-edit"></i></div>
+                            <div class="icon-btn" style="background:rgba(255,68,102,0.1);color:var(--red);" onclick="deleteGantt(${g.id})"><i class="fas fa-trash"></i></div>
+                        </div>
+                    </div>
+                    <div class="gantt-scroll"><canvas class="gc" id="gc_${g.id}"></canvas></div>`;
+                el.appendChild(div);
+                setTimeout(() => drawGantt(g), 60);
+            });
+        }
+
+        function drawGantt(g) {
+            const canvas = document.getElementById(`gc_${g.id}`);
+            if (!canvas) return;
+            const tasks = g.tasks || [];
+            const allTasks = [{ name: g.name, start: g.projectStart, end: g.projectEnd, type: 'project' }, ...tasks];
+            const rowH = 34,
+                headerH = 44,
+                labelW = 120;
+            const projStart = new Date(g.projectStart),
+                projEnd = new Date(g.projectEnd);
+            const totalDays = Math.max(1, Math.ceil((projEnd - projStart) / 86400000));
+            const containerW = canvas.parentElement.offsetWidth || 360;
+            const chartW = Math.max(containerW - labelW - 20, 200);
+            const totalW = labelW + chartW + 20;
+            const totalH = headerH + allTasks.length * rowH + 10;
+            canvas.width = totalW;
+            canvas.height = totalH;
+            canvas.style.width = totalW + 'px';
+            canvas.style.height = totalH + 'px';
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, totalW, totalH);
+            ctx.fillStyle = 'rgba(10,10,20,0.8)';
+            ctx.fillRect(0, 0, totalW, totalH);
+            ctx.fillStyle = 'rgba(136,102,255,0.2)';
+            ctx.fillRect(labelW, 0, chartW, headerH);
+            const tick = totalDays > 90 ? 14 : totalDays > 30 ? 7 : 1;
+            for (let d = 0; d <= totalDays; d += tick) {
+                const x = labelW + (d / totalDays) * chartW;
+                ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x, headerH * 0.5);
+                ctx.lineTo(x, totalH);
+                ctx.stroke();
+                const dd = new Date(projStart.getTime() + d * 86400000);
+                ctx.fillStyle = '#777';
+                ctx.font = '9px DM Sans';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${dd.getDate()}.${dd.getMonth()+1}`, x, headerH * 0.38);
+            }
+            const todayOff = Math.ceil((TODAY - projStart) / 86400000);
+            if (todayOff >= 0 && todayOff <= totalDays) {
+                const tx = labelW + (todayOff / totalDays) * chartW;
+                ctx.strokeStyle = '#ff4466';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(tx, 0);
+                ctx.lineTo(tx, totalH);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#ff4466';
+                ctx.font = 'bold 9px DM Sans';
+                ctx.textAlign = 'center';
+                ctx.fillText('DANAS', tx, headerH - 5);
+            }
+            allTasks.forEach((task, i) => {
+                const y = headerH + i * rowH;
+                const ts = new Date(task.start),
+                    te = new Date(task.end || task.deadline || g.projectEnd);
+                const so = Math.max(0, (ts - projStart) / 86400000),
+                    eo = Math.min(totalDays, (te - projStart) / 86400000);
+                const bw = Math.max(4, ((eo - so) / totalDays) * chartW),
+                    bx = labelW + (so / totalDays) * chartW;
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'rgba(255,255,255,0.008)';
+                ctx.fillRect(0, y, totalW, rowH);
+                ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, y + rowH);
+                ctx.lineTo(totalW, y + rowH);
+                ctx.stroke();
+                ctx.fillStyle = '#ccc';
+                ctx.font = '10px DM Sans';
+                ctx.textAlign = 'left';
+                const lbl = task.name.length > 16 ? task.name.slice(0, 14) + '..' : task.name;
+                ctx.fillText(lbl, 6, y + rowH / 2 + 4);
+                const barColor = task.type === 'project' ? '#8866ff' : task.type === 'delay' ? '#ff4466' : COLORS[i %
+                    COLORS.length];
+                const barH = rowH * 0.55,
+                    barY = y + (rowH - barH) / 2;
+                ctx.fillStyle = barColor + '44';
+                ctx.beginPath();
+                rRect(ctx, bx, barY, bw, barH, 3);
+                ctx.fill();
+                ctx.fillStyle = barColor;
+                ctx.beginPath();
+                rRect(ctx, bx, barY, Math.max(4, bw * 0.97), barH, 3);
+                ctx.fill();
+                if (bw > 40) {
+                    const days = Math.ceil((te - ts) / 86400000);
+                    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                    ctx.font = '8px DM Sans';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`${days}d`, bx + bw / 2, barY + barH / 2 + 3);
+                }
+            });
+        }
+
+        function rRect(ctx, x, y, w, h, r) {
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function openGanttSheet(editId) {
+            editingGanttId = editId || null;
+            document.getElementById('gSheetTitle').textContent = editId ? 'Uredi Gantt' : 'Novi Gantt dijagram';
+            document.getElementById('gEditId').value = editId || '';
+            document.getElementById('gTaskRows').innerHTML = '';
+            if (editId) {
+                const g = ganttDiagrams.find(x => x.id == editId);
+                if (g) {
+                    document.getElementById('gName').value = g.name;
+                    document.getElementById('gStart').value = g.projectStart;
+                    document.getElementById('gEnd').value = g.projectEnd;
+                    (g.tasks || []).forEach(t => addGTaskRow(t));
+                }
+            } else {
+                document.getElementById('gName').value = '';
+                document.getElementById('gStart').value = TODAY.toISOString().split('T')[0];
+                const e = new Date(TODAY);
+                e.setMonth(e.getMonth() + 1);
+                document.getElementById('gEnd').value = e.toISOString().split('T')[0];
+                addGTaskRow({ name: 'Početak projekta', start: TODAY.toISOString().slice(0, 16), end: '', type: 'task' });
+            }
+            document.getElementById('ganttSheet').classList.add('open');
+        }
+
+        function closeGanttSheet() { document.getElementById('ganttSheet').classList.remove('open'); }
+
+        function addGTaskRow(task) {
+            const container = document.getElementById('gTaskRows');
+            const div = makeEl('div', 'gtask-row');
+            div.innerHTML = `
+                <select class="finput" data-f="type" style="margin-bottom:8px;padding:8px 10px;font-size:13px;"><option value="task">Zadatak</option><option value="milestone">Milestone</option><option value="delay">Zastoj</option></select>
+                <input class="finput" data-f="name" placeholder="Naziv stavke" value="${task?task.name:''}" style="margin-bottom:8px;padding:8px 10px;font-size:13px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                    <input class="finput" type="datetime-local" data-f="start" value="${task?task.start:''}" style="padding:8px 10px;font-size:12px;">
+                    <input class="finput" type="datetime-local" data-f="end" value="${task&&task.end?task.end:''}" style="padding:8px 10px;font-size:12px;">
+                </div>
+                <button type="button" class="rm-btn" onclick="this.parentElement.remove()"><i class="fas fa-times"></i> Ukloni stavku</button>`;
+            if (task) div.querySelector('[data-f="type"]').value = task.type || 'task';
+            container.appendChild(div);
+        }
+
+        function saveGantt() {
+            const name = document.getElementById('gName').value.trim();
+            const pStart = document.getElementById('gStart').value;
+            const pEnd = document.getElementById('gEnd').value;
+            if (!name || !pStart || !pEnd) { toast('Popunite obavezna polja!', 'warning'); return; }
+            const rows = document.querySelectorAll('#gTaskRows .gtask-row');
+            const tasks = [];
+            rows.forEach(r => {
+                const tn = r.querySelector('[data-f="name"]').value.trim();
+                const ts = r.querySelector('[data-f="start"]').value;
+                if (tn && ts) tasks.push({ id: Date.now() + Math.random(), name: tn, start: ts, end: r.querySelector(
+                        '[data-f="end"]').value || pEnd, type: r.querySelector('[data-f="type"]').value });
+            });
+            const editId = document.getElementById('gEditId').value;
+            if (editId) {
+                const idx = ganttDiagrams.findIndex(g => g.id == editId);
+                if (idx !== -1) { ganttDiagrams[idx] = { ...ganttDiagrams[idx], name, projectStart: pStart,
+                        projectEnd: pEnd, tasks };
+                    toast('Gantt ažuriran!', 'success'); }
+            } else {
+                ganttDiagrams.push({ id: Date.now(), name, projectStart: pStart, projectEnd: pEnd, tasks,
+                    createdAt: new Date().toISOString() });
+                toast(`Gantt "${name}" kreiran!`, 'success');
+            }
+            save();
+            closeGanttSheet();
+            renderGantt();
+            updateKPIs();
+        }
+
+        function editGantt(id) { openGanttSheet(id); }
+
+        function deleteGantt(id) {
+            if (!confirm('Obrisati Gantt dijagram?')) return;
+            ganttDiagrams = ganttDiagrams.filter(g => g.id !== id);
+            save();
+            renderGantt();
+            updateKPIs();
+            toast('Gantt obrisan!', 'info');
+        }
+
+        function renderCalendar() {
+            const months = ['Januar', 'Februar', 'Mart', 'April', 'Maj', 'Juni', 'Juli', 'Avgust', 'Septembar', 'Oktobar',
+                'Novembar', 'Decembar'
+            ];
+            document.getElementById('calMonthLabel').textContent = `${months[calMonth]} ${calYear}`;
+            const days = document.getElementById('calDays');
+            days.innerHTML = '';
+            const firstDay = new Date(calYear, calMonth, 1);
+            const startDay = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+            const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+            for (let i = 0; i < startDay; i++) { const e = makeEl('div', 'cal-day other');
+                days.appendChild(e); }
+            for (let d = 1; d <= daysInMonth; d++) {
+                const ds = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const isToday = TODAY.getFullYear() === calYear && TODAY.getMonth() === calMonth && TODAY.getDate() ===
+                    d;
+                const hasEv = calendarEvents[ds];
+                const el = makeEl('div', `cal-day${isToday?' today':''}${hasEv?' has-ev':''}`);
+                el.textContent = d;
+                el.onclick = () => showCalDay(ds, d);
+                days.appendChild(el);
+            }
+            renderCalEvents();
+        }
+
+        function renderCalEvents() {
+            const el = document.getElementById('calEvents');
+            const evToday = calendarEvents[TODAY.toISOString().split('T')[0]] || [];
+            if (!evToday.length) { el.innerHTML =
+                    '<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px;">Nema događaja danas.</div>'; return; }
+            el.innerHTML =
+                `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">DANAS</div>` +
+                evToday.map(e =>
+                    `<div style="background:var(--s);border:1px solid var(--br);border-radius:10px;padding:10px 12px;margin-bottom:6px;font-size:12px;"><div style="font-weight:600;">${e.name}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${e.proj}</div></div>`
+                    ).join('');
+        }
+
+        function showCalDay(ds, d) {
+            const evs = calendarEvents[ds] || [];
+            if (!evs.length) { toast(`${d}. ${calMonth+1}. ${calYear} - nema događaja`, 'info'); return; }
+            let msg = `${d}. ${calMonth+1}. ${calYear}:\n`;
+            evs.forEach(e => msg += `• ${e.name}\n`);
+            alert(msg);
+        }
+
+        function prevCalMonth() { calMonth--; if (calMonth < 0) { calMonth = 11;
+                calYear--; } renderCalendar(); }
+
+        function nextCalMonth() { calMonth++; if (calMonth > 11) { calMonth = 0;
+                calYear++; } renderCalendar(); }
+
+        function openTimeSheet(projId) {
+            currentTimeProjId = projId;
+            const p = projects.find(x => x.id === projId);
+            if (!p) return;
+            document.getElementById('tProjName').textContent = p.name;
+            document.getElementById('tDate').value = TODAY.toISOString().split('T')[0];
+            document.getElementById('tHours').value = 1;
+            document.getElementById('tDesc').value = '';
+            const hist = document.getElementById('tHistory');
+            const entries = (p.timeSpent || []).slice(-5).reverse();
+            if (!entries.length) { hist.innerHTML =
+                    '<div style="text-align:center;padding:8px;color:var(--muted);font-size:12px;">Nema evidencije.</div>'; } else
+                hist.innerHTML = entries.map(e =>
+                    `<div class="tlog-item"><div><div style="font-size:12px;font-weight:600;">${e.hours}h — ${e.description||'Bez opisa'}</div><div style="font-size:10px;color:var(--muted);">${e.date}</div></div></div>`
+                    ).join('');
+            document.getElementById('timeSheet').classList.add('open');
+        }
+
+        function closeTimeSheet() { document.getElementById('timeSheet').classList.remove('open'); }
+
+        function saveTime() {
+            const h = parseFloat(document.getElementById('tHours').value);
+            const d = document.getElementById('tDate').value;
+            const desc = document.getElementById('tDesc').value.trim();
+            if (!h || h <= 0) { toast('Unesite validan broj sati!', 'warning'); return; }
+            const p = projects.find(x => x.id === currentTimeProjId);
+            if (!p) return;
+            if (!p.timeSpent) p.timeSpent = [];
+            p.timeSpent.push({ id: Date.now(), hours: h, date: d, description: desc });
+            save();
+            renderProjects();
+            updateKPIs();
+            openTimeSheet(currentTimeProjId);
+            toast(`Dodano ${h}h!`, 'success');
+        }
+
+        function openSubSheet(projId) {
+            currentSubProjId = projId;
+            const p = projects.find(x => x.id === projId);
+            if (!p) return;
+            document.getElementById('spParentId').value = projId;
+            document.getElementById('spName').value = '';
+            document.getElementById('spStart').value = p.start.slice(0, 16);
+            document.getElementById('spDeadline').value = p.end.slice(0, 16);
+            const list = document.getElementById('spExistingList');
+            const subs = p.subprojects || [];
+            if (subs.length) {
+                list.innerHTML =
+                    `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">POSTOJEĆI PODPROJEKTI</div>` +
+                    subs.map(s =>
+                        `<div class="subproj-item"><div><div class="subproj-item-name">${s.name}</div><div class="subproj-item-meta">Prioritet: ${s.priority} · ${s.deadline?'Rok: '+new Date(s.deadline).toLocaleDateString('hr-HR'):''}</div></div></div>`
+                        ).join('');
+            } else { list.innerHTML = ''; }
+            document.getElementById('subSheet').classList.add('open');
+        }
+
+        function closeSubSheet() { document.getElementById('subSheet').classList.remove('open'); }
+
+        function saveSubproject() {
+            const name = document.getElementById('spName').value.trim();
+            if (!name) { toast('Unesite naziv!', 'warning'); return; }
+            const p = projects.find(x => x.id === currentSubProjId);
+            if (!p) return;
+            const sub = { id: Date.now(), name, start: document.getElementById('spStart').value,
+                deadline: document.getElementById('spDeadline').value, priority: document.getElementById('spPriority')
+                    .value };
+            if (!p.subprojects) p.subprojects = [];
+            p.subprojects.push(sub);
+            if (document.getElementById('spHabit').checked) {
+                habits.push({ id: Date.now() + 1, name: `📋 ${name}`, category: p.category || 'Posao', color: COLORS[Math
+                        .floor(Math.random() * COLORS.length)], projectId: p.id, projectName: p.name,
+                    created: TODAY.toISOString().split('T')[0], days: {} });
+            }
+            save();
+            updateCalEvents();
+            renderProjects();
+            renderCalendar();
+            renderHabit();
+            updateKPIs();
+            openSubSheet(currentSubProjId);
+            document.getElementById('spName').value = '';
+            toast(`Podprojekt "${name}" dodan!`, 'success');
+        }
+
+        // ======================= FAZE =======================
+        function openFazeSheet(projectId) {
+            const sel = document.getElementById('fazeProjectSelect');
+            sel.innerHTML = '';
+            if (projectId) {
+                const p = projects.find(x => x.id === projectId);
+                if (p) {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.name;
+                    opt.selected = true;
+                    sel.appendChild(opt);
+                }
+            } else {
+                projects.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.name;
+                    sel.appendChild(opt);
+                });
+            }
+            document.getElementById('fazeStepsContainer').innerHTML = '';
+            document.getElementById('fazeDelaysContainer').innerHTML = '';
+            addFazeStep();
+            addFazeDelay();
+            document.getElementById('fazeHabitCheckbox').checked = false;
+            document.getElementById('fazeSheetTitle').textContent = 'Faze projekta';
+            document.getElementById('fazeSheet').classList.add('open');
+        }
+
+        function closeFazeSheet() { document.getElementById('fazeSheet').classList.remove('open'); }
+
+        function addFazeStep() {
+            const container = document.getElementById('fazeStepsContainer');
+            const div = makeEl('div', 'gtask-row');
+            div.style.cssText = 'background:rgba(255,170,34,0.05);border:1px solid rgba(255,170,34,0.2);';
+            div.innerHTML = `
+                <input class="finput" data-f="stepName" placeholder="Naziv koraka" style="margin-bottom:8px;padding:8px 10px;font-size:13px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                    <input class="finput" type="datetime-local" data-f="stepStart" style="padding:8px 10px;font-size:12px;">
+                    <input class="finput" type="datetime-local" data-f="stepEnd" style="padding:8px 10px;font-size:12px;">
+                </div>
+                <button type="button" class="rm-btn" onclick="this.parentElement.remove()"><i class="fas fa-times"></i> Ukloni korak</button>`;
+            container.appendChild(div);
+        }
+
+        function addFazeDelay() {
+            const container = document.getElementById('fazeDelaysContainer');
+            const div = makeEl('div', 'gtask-row');
+            div.style.cssText = 'background:rgba(255,68,102,0.05);border:1px solid rgba(255,68,102,0.2);';
+            div.innerHTML = `
+                <span style="color:var(--red);font-size:11px;font-weight:600;display:block;margin-bottom:6px;">Zastoj</span>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <input class="finput" type="datetime-local" data-f="delayStart" style="padding:8px 10px;font-size:12px;">
+                    <input class="finput" type="datetime-local" data-f="delayEnd" style="padding:8px 10px;font-size:12px;">
+                </div>
+                <button type="button" class="rm-btn" onclick="this.parentElement.remove()"><i class="fas fa-times"></i> Ukloni zastoj</button>`;
+            container.appendChild(div);
+        }
+
+        function saveFaze() {
+            const projectId = parseInt(document.getElementById('fazeProjectSelect').value);
+            if (!projectId) { toast('Odaberite projekt!', 'warning'); return; }
+            const project = projects.find(p => p.id === projectId);
+            if (!project) return;
+            if (!project.phases) project.phases = [];
+
+            const stepRows = document.querySelectorAll('#fazeStepsContainer .gtask-row');
+            const steps = [];
+            stepRows.forEach(row => {
+                const name = row.querySelector('[data-f="stepName"]')?.value.trim() || '';
+                const start = row.querySelector('[data-f="stepStart"]')?.value || '';
+                const end = row.querySelector('[data-f="stepEnd"]')?.value || '';
+                if (name) steps.push({ name, start, end });
+            });
+
+            const delayRows = document.querySelectorAll('#fazeDelaysContainer .gtask-row');
+            const delays = [];
+            delayRows.forEach(row => {
+                const start = row.querySelector('[data-f="delayStart"]')?.value || '';
+                const end = row.querySelector('[data-f="delayEnd"]')?.value || '';
+                if (start && end) delays.push({ start, end });
+            });
+
+            if (steps.length === 0 && delays.length === 0) { toast('Dodajte barem jedan korak ili zastoj!',
+                'warning'); return; }
+
+            const useHabitCheck = document.getElementById('fazeHabitCheckbox').checked;
+            const phaseNumber = project.phases.length + 1;
+            const phaseName = `Faza ${phaseNumber}`;
+
+            steps.forEach(step => {
+                const hasDates = step.start && step.end;
+                if (!hasDates || useHabitCheck) {
+                    const h = {
+                        id: Date.now() + Math.random(),
+                        name: `🔹 ${step.name} (${phaseName})`,
+                        description: `Faza: ${phaseName}, Projekt: ${project.name}`,
+                        category: project.category,
+                        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+                        projectId: project.id,
+                        projectName: project.name,
+                        created: TODAY.toISOString().split('T')[0],
+                        days: {}
+                    };
+                    if (hasDates && useHabitCheck) {
+                        const sd = new Date(step.start),
+                            ed = new Date(step.end);
+                        if (sd <= ed) {
+                            const d = new Date(sd);
+                            while (d <= ed) { const ds = d.toISOString().split('T')[0];
+                                h.days[ds] = true;
+                                d.setDate(d.getDate() + 1); }
+                        }
+                    }
+                    habits.push(h);
+                }
+            });
+
+            delays.forEach(delay => {
+                if (useHabitCheck) {
+                    const h = {
+                        id: Date.now() + Math.random(),
+                        name: `🚧 Zastoj (${phaseName})`,
+                        description: `Zastoj u fazi ${phaseName}, projekt ${project.name}`,
+                        category: project.category,
+                        color: '#ff4466',
+                        projectId: project.id,
+                        projectName: project.name,
+                        created: TODAY.toISOString().split('T')[0],
+                        days: {}
+                    };
+                    const sd = new Date(delay.start),
+                        ed = new Date(delay.end);
+                    if (sd <= ed) {
+                        const d = new Date(sd);
+                        while (d <= ed) { const ds = d.toISOString().split('T')[0];
+                            h.days[ds] = true;
+                            d.setDate(d.getDate() + 1); }
+                    }
+                    habits.push(h);
+                }
+            });
+
+            const ganttTasks = [];
+            steps.forEach(step => {
+                if (step.start && step.end) ganttTasks.push({ id: Date.now() + Math.random(), name: step.name,
+                    start: step.start, end: step.end, type: 'task',
+                    description: `${phaseName}: ${step.name}` });
+            });
+            delays.forEach((delay, idx) => {
+                ganttTasks.push({ id: Date.now() + Math.random(), name: `Zastoj ${idx+1}`, start: delay.start,
+                    end: delay.end, type: 'delay', description: `Zastoj u ${phaseName}` });
+            });
+
+            if (ganttTasks.length > 0) {
+                const allStarts = ganttTasks.map(t => new Date(t.start));
+                const allEnds = ganttTasks.map(t => new Date(t.end));
+                const minDate = new Date(Math.min(...allStarts));
+                const maxDate = new Date(Math.max(...allEnds));
+                const fmtYMD = d => d.toISOString().split('T')[0];
+                const ganttName = `${phaseName} - ${project.name}`;
+                const newGantt = { id: Date.now(), name: ganttName, projectStart: fmtYMD(minDate),
+                    projectEnd: fmtYMD(maxDate), tasks: ganttTasks, createdAt: new Date().toISOString() };
+                ganttDiagrams.push(newGantt);
+            }
+
+            project.phases.push({ id: Date.now(), name: phaseName, steps, delays });
+            save();
+            updateCalEvents();
+            renderProjects();
+            renderCalendar();
+            renderHabit();
+            renderGantt();
+            updateKPIs();
+            closeFazeSheet();
+            let msg = `Faza "${phaseName}" sačuvana.`;
+            if (ganttTasks.length) msg += ` ${ganttTasks.length} Gantt stavki.`;
+            toast(msg, 'success');
+        }
+
+        function renderDashCharts() {
+            document.getElementById('dTotal').textContent = projects.length;
+            document.getElementById('dBudget').textContent = projects.reduce((s, p) => s + (p.budget || 0), 0)
+                .toLocaleString() + '€';
+            document.getElementById('dTeam').textContent = projects.reduce((s, p) => s + (p.teamSize || 0), 0);
+            const avgC = projects.length ? (projects.reduce((s, p) => s + (p.complexity || 5), 0) / projects.length)
+                .toFixed(1) : 0;
+            document.getElementById('dComplexity').textContent = avgC;
+            if (cDonut) cDonut.destroy();
+            if (cBar) cBar.destroy();
+            if (cTime) cTime.destroy();
+            const catCount = {};
+            projects.forEach(p => { catCount[p.category] = (catCount[p.category] || 0) + 1; });
+            const donutEl = document.getElementById('cDonut');
+            if (donutEl) cDonut = new Chart(donutEl.getContext('2d'), { type: 'doughnut',
+                data: { labels: Object.keys(catCount), datasets: [{ data: Object.values(catCount),
+                        backgroundColor: ['#27ae60', '#3498db', '#8866ff', '#f39c12', '#e74c3c', '#1abc9c'],
+                        borderWidth: 2, borderColor: '#111118' }] }, options: { responsive: true,
+                    maintainAspectRatio: true, plugins: { legend: { position: 'right',
+                            labels: { color: '#ccc', font: { size: 10 }, boxWidth: 12 } } } } });
+            const barEl = document.getElementById('cBar');
+            if (barEl) cBar = new Chart(barEl.getContext('2d'), { type: 'bar',
+                data: { labels: projects.map(p => p.name.slice(0, 10)), datasets: [{ label: '%',
+                        data: projects.map(p => p.progress), backgroundColor: 'rgba(0,255,136,0.6)',
+                        borderColor: '#00ff88', borderWidth: 1, borderRadius: 6 }] }, options: { responsive: true,
+                    maintainAspectRatio: true, scales: { y: { beginAtZero: true, max: 100,
+                            ticks: { color: '#777' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                        x: { ticks: { color: '#777' }, grid: { display: false } } },
+                    plugins: { legend: { labels: { color: '#ccc', font: { size: 11 } } } } } });
+            const tEl = document.getElementById('cTime');
+            const tData = projects.map(p => (p.timeSpent || []).reduce((s, e) => s + e.hours, 0));
+            if (tEl) cTime = new Chart(tEl.getContext('2d'), { type: 'bar',
+                data: { labels: projects.map(p => p.name.slice(0, 10)), datasets: [{ label: 'Sati', data: tData,
+                        backgroundColor: 'rgba(68,136,255,0.6)', borderColor: '#4488ff', borderWidth: 1,
+                        borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: true,
+                    scales: { y: { beginAtZero: true, ticks: { color: '#777' },
+                            grid: { color: 'rgba(255,255,255,0.05)' } }, x: { ticks: { color: '#777' },
+                            grid: { display: false } } }, plugins: { legend: { labels: { color: '#ccc',
+                                font: { size: 11 } } } } } });
+            const aiEl = document.getElementById('aiText');
+            if (!projects.length) { aiEl.textContent = 'Nema projekata.'; return; }
+            const running = projects.filter(p => p.status === 'running');
+            const tt = projects.reduce((s, p) => s + (p.timeSpent || []).reduce((ss, e) => ss + e.hours, 0), 0);
+            const avgP = projects.reduce((s, p) => s + p.progress, 0) / projects.length;
+            let txt = `📊 Ukupno: ${projects.length} projekata (${running.length} aktivnih)\n`;
+            txt += `⏱ Utrošeno: ${tt}h | Prosječni napredak: ${avgP.toFixed(1)}%\n`;
+            txt += `📋 Habit zadaci: ${habits.length} | Gantt dijagrami: ${ganttDiagrams.length}\n\n`;
+            const critical = running.filter(p => { const d = Math.ceil((new Date(p.end) - TODAY) / 86400000); return d <
+                    30 && p.progress < 50; });
+            if (critical.length) { txt += `🚨 KRITIČNI (${critical.length}):\n`;
+                critical.forEach(p => { const d = Math.ceil((new Date(p.end) - TODAY) / 86400000);
+                    txt += `  → ${p.name}: ${d}d, ${p.progress}%\n`; }); } else txt += `✅ Nema kritičnih projekata.`;
+            aiEl.textContent = txt;
+        }
+
+        function openFAB() { document.getElementById('fabOverlay').classList.add('open'); }
+
+        function closeFAB() { document.getElementById('fabOverlay').classList.remove('open'); }
+
+        function exportToExcel() {
+            try {
+                const wb = XLSX.utils.book_new();
+                const pData = [
+                    ['Projekt', 'Kategorija', 'Početak', 'Kraj', 'Napredak', 'Status', 'Budžet', 'Tim'],
+                    ...projects.map(p => [p.name, p.category, p.start, p.end, p.progress + '%', p.status, p.budget ||
+                        0, p.teamSize || 0
+                    ])
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pData), 'Projekti');
+                const hData = [
+                    ['Zadatak', 'Kategorija', 'Projekt', 'Završeno dana'],
+                    ...habits.map(h => [h.name, h.category, h.projectName || '', Object.keys(h.days || {}).length])
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hData), 'Habit Tracker');
+                XLSX.writeFile(wb, `Dashboard_${TODAY.toISOString().slice(0,10)}.xlsx`);
+                toast('Excel preuzet!', 'success');
+            } catch (e) { toast('Greška!', 'error'); }
+        }
+
+        function makeEl(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+
+        function getCatClass(cat) { const u = cat.toUpperCase(); return u === 'AGRO' ? 'tag-agro' : u === 'ESP' ?
+                'tag-esp' : 'tag-other'; }
+
+        function fmtDate(d) { if (!d) return 'N/A'; return new Date(d).toLocaleDateString('hr-HR', { day: 'numeric',
+                month: 'short', year: 'numeric' }); }
+
+        function toast(msg, type = 'info') {
+            const icons = { success: '✅', warning: '⚠️', error: '❌', info: 'ℹ️' };
+            const el = makeEl('div', 'toast');
+            el.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+            document.getElementById('toasts').appendChild(el);
+            setTimeout(() => el.remove(), 3000);
+        }
+    </script>
+</body>
+</html>
